@@ -148,10 +148,15 @@ module Resque
           Array(args).map(&:inspect).join("\n")
         end
 
-        def queue_from_class_name(class_name)
-          Resque.queue_from_class(
-            Resque::Scheduler::Util.constantize(class_name)
-          )
+        def queue_from_class_name(class_name, args = nil)
+          klass = Resque::Scheduler::Util.constantize(class_name)
+          if Resque::Scheduler::Util.active_job_class?(klass)
+            # Active Job resolves queue_as blocks per job, with its arguments.
+            params = args.is_a?(Hash) ? [args] : Array(args)
+            return klass.new(*params).queue_name
+          end
+
+          Resque.queue_from_class(klass)
         end
 
         def find_job(term, field = 'class')
