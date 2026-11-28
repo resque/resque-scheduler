@@ -2,6 +2,19 @@
 require_relative 'test_helper'
 
 require_relative 'server/test_helper'
+require 'active_job'
+
+class StaticQueueActiveJob < ActiveJob::Base
+  queue_as :reports
+end
+
+class ArgumentQueueActiveJob < ActiveJob::Base
+  queue_as { "#{arguments.first}_jobs" }
+end
+
+class OptionsQueueActiveJob < ActiveJob::Base
+  queue_as { arguments.first['queue'] }
+end
 
 context 'on GET to /schedule' do
   setup { get '/schedule' }
@@ -105,6 +118,40 @@ context 'on GET to /schedule with markup in the environment and master lock' do
 
     assert !last_response.body.include?(@payload)
     assert last_response.body.include?(Rack::Utils.escape_html(@payload))
+  end
+end
+
+context 'on GET to /schedule with Active Job classes' do
+  test 'shows the queue set with queue_as' do
+    Resque.schedule = {
+      'nightly_report' => { 'cron' => '* * * * *', 'class' => 'StaticQueueActiveJob' }
+    }
+    get '/schedule'
+
+    assert last_response.body.include?('<td>reports</td>')
+  end
+
+  test 'resolves a queue_as block with the scheduled arguments' do
+    Resque.schedule = {
+      'urgent_mail' => {
+        'cron' => '* * * * *', 'class' => 'ArgumentQueueActiveJob', 'args' => ['urgent']
+      }
+    }
+    get '/schedule'
+
+    assert last_response.body.include?('<td>urgent_jobs</td>')
+  end
+
+  test 'passes hash arguments to a queue_as block as one argument' do
+    Resque.schedule = {
+      'bulk_import' => {
+        'cron' => '* * * * *', 'class' => 'OptionsQueueActiveJob',
+        'args' => { 'queue' => 'bulk' }
+      }
+    }
+    get '/schedule'
+
+    assert last_response.body.include?('<td>bulk</td>')
   end
 end
 
