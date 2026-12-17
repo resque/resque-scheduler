@@ -424,6 +424,21 @@ context 'Resque::Scheduler' do
     assert_equal 0, Resque.redis.scard(:schedules_changed)
   end
 
+  test 'update_schedule reloads the schedule once for many changes' do
+    Resque::Scheduler.dynamic = true
+    Resque.schedule = (1..3).to_h do |i|
+      ["job#{i}", { 'cron' => '* * * * *', 'class' => 'SomeIvarJob' }]
+    end
+    Resque::Scheduler.load_schedule!
+    Resque.remove_schedule(%w(job1 job2))
+
+    Resque.expects(:all_schedules).once.returns(Resque.schedule)
+    Resque::Scheduler.update_schedule
+
+    assert_equal %w(job3), Resque::Scheduler.scheduled_jobs.keys
+    assert_equal 0, Resque.redis.scard(:schedules_changed)
+  end
+
   test 'concurrent update_schedule calls' do
     Resque::Scheduler.dynamic = true
     Resque::Scheduler.load_schedule!
@@ -544,6 +559,22 @@ context 'Resque::Scheduler' do
     assert_equal nil, Resque.redis.hget(:schedules, 'some_ivar_job3')
     assert Resque.redis.sismember(:schedules_changed, 'some_ivar_job3')
     assert_equal [], Resque.redis.smembers(:persisted_schedules)
+  end
+
+  test 'remove_schedule removes several schedules with one reload' do
+    %w(job1 job2 job3).each do |name|
+      Resque.set_schedule(
+        name, { 'cron' => '* * * * *', 'class' => 'SomeIvarJob', 'persist' => true }, false
+      )
+    end
+    Resque.set_schedule('job4', { 'cron' => '* * * * *', 'class' => 'SomeIvarJob' }, false)
+
+    Resque.expects(:reload_schedule!).once
+    Resque.remove_schedule(%w(job1 job2 job4))
+
+    assert_equal %w(job3), Resque.redis.hkeys(:persistent_schedules)
+    assert_equal %w(job3), Resque.all_schedules.keys & %w(job1 job2 job3 job4)
+    assert_equal %w(job1 job2 job3 job4), Resque.redis.smembers(:schedules_changed).sort
   end
 
   test 'remove_schedule does not reload schedule when disabling reload flag' do

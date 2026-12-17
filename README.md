@@ -482,6 +482,9 @@ Schedules can later be removed by passing their name to the `remove_schedule` me
 ```ruby
 name = 'send_emails'
 Resque.remove_schedule(name)
+
+# or several at once
+Resque.remove_schedule(%w(send_emails send_reports))
 ```
 
 Schedule names are unique; i.e. two dynamic schedules cannot have the same name. If `set_schedule` is
