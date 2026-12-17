@@ -623,6 +623,51 @@ context 'Resque::Scheduler' do
     assert_equal [], Resque.redis.smembers(:persisted_schedules)
   end
 
+  context 'persist_dynamic_schedules' do
+    setup do
+      Resque.data_store.redis.flushall
+      Resque::Scheduler.persist_dynamic_schedules = true
+    end
+
+    teardown { Resque::Scheduler.persist_dynamic_schedules = nil }
+
+    def persisted
+      Resque.redis.hkeys(:persistent_schedules).sort
+    end
+
+    test 'set_schedule persists unless the schedule passes persist: false' do
+      Resque.set_schedule('on', 'cron' => '* * * * *', 'class' => 'SomeIvarJob')
+      Resque.set_schedule('off', 'cron' => '* * * * *', 'class' => 'SomeIvarJob',
+                                 :persist => false)
+
+      assert_equal %w(on), persisted
+    end
+
+    test 'schedule= only persists entries that set persist: true' do
+      [true, false].each do |setting|
+        Resque.data_store.redis.flushall
+        Resque::Scheduler.persist_dynamic_schedules = setting
+        Resque.schedule = {
+          'static' => { 'cron' => '* * * * *', 'class' => 'SomeIvarJob' },
+          'kept' => { 'cron' => '* * * * *', 'class' => 'SomeIvarJob', 'persist' => true }
+        }
+
+        assert_equal %w(kept), persisted
+      end
+    end
+
+    test 'reads PERSIST_DYNAMIC_SCHEDULES when unset' do
+      Resque::Scheduler.persist_dynamic_schedules = nil
+      Resque::Scheduler.environment = { 'PERSIST_DYNAMIC_SCHEDULES' => 'true' }
+      assert Resque::Scheduler.persist_dynamic_schedules
+
+      Resque::Scheduler.persist_dynamic_schedules = false
+      refute Resque::Scheduler.persist_dynamic_schedules
+    ensure
+      Resque::Scheduler.environment = nil
+    end
+  end
+
   test 'persisted schedules' do
     Resque.set_schedule(
       'some_ivar_job',
