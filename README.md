@@ -468,7 +468,9 @@ Resque::Scheduler.persist_dynamic_schedules = true # or PERSIST_DYNAMIC_SCHEDULE
 ```
 
 Schedules loaded with `Resque.schedule=` (e.g. from YAML) are only persisted if they set
-`persist: true`, whatever this setting is.
+`persist: true`, whatever this setting is. A persisted schedule takes precedence over a
+non-persisted one with the same name, so `remove_schedule` it before setting it again with
+`persist: false`.
 
 The job to be scheduled must be a valid Resque job class.
 

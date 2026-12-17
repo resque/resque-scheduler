@@ -86,7 +86,6 @@ module Resque
       def set_schedule(name, config, reload = true)
         persist = config.delete(:persist)
         persist = config.delete('persist') if persist.nil?
-        redis.hdel(:persistent_schedules, name) if persist == false
         persist = Resque::Scheduler.persist_dynamic_schedules if persist.nil?
 
         write_schedule(name, config, persist)
