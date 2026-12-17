@@ -83,7 +83,9 @@ module Resque
       #
       # Preventing a reload is optional and available to batch operations
       def set_schedule(name, config, reload = true)
-        persist = config.delete(:persist) || config.delete('persist')
+        persist = config.delete(:persist)
+        persist = config.delete('persist') if persist.nil?
+        persist = Resque::Scheduler.persist_dynamic_schedules if persist.nil?
 
         if persist
           redis.hset(:persistent_schedules, name, encode(config))
@@ -132,6 +134,9 @@ module Resque
           job_spec = job_spec.dup
           unless job_spec.key?('class') || job_spec.key?(:class)
             job_spec['class'] = name
+          end
+          unless job_spec.key?('persist') || job_spec.key?(:persist)
+            job_spec['persist'] = false
           end
           prepared_hash[name] = job_spec
         end
