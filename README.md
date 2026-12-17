@@ -11,18 +11,28 @@ resque-scheduler
 Resque-scheduler is an extension to [Resque](http://github.com/resque/resque)
 that adds support for queueing items in the future.
 
-Job scheduling is supported in two different ways: Recurring (scheduled) and
-Delayed.
+It supports two kinds of jobs:
 
-Scheduled jobs are like cron jobs, recurring on a regular basis.  Delayed
-jobs are resque jobs that you want to run at some point in the future.
-The syntax is pretty explanatory:
+* [Delayed jobs](#delayed-jobs) run **once**, at some point in the future.
+  `enqueue_in` takes how long to wait and `enqueue_at` takes a time; they
+  are otherwise the same:
 
-```ruby
-Resque.enqueue_in(5.days, SendFollowupEmail, argument) # runs a job in 5 days, calling SendFollowupEmail.perform(argument)
-# or
-Resque.enqueue_at(5.days.from_now, SomeJob, argument) # runs a job at a specific time, calling SomeJob.perform(argument)
-```
+  ```ruby
+  Resque.enqueue_in(5.days, SendFollowupEmail, argument) # calls SendFollowupEmail.perform(argument) in 5 days
+  Resque.enqueue_at(Time.new(2030, 1, 1), SomeJob, argument) # calls SomeJob.perform(argument) on Jan 1st 2030
+  ```
+
+* [Scheduled (recurring) jobs](#scheduled-jobs-recurring-jobs) run **over and
+  over**, like cron jobs. They are not enqueued from code; they come from a
+  schedule, usually a YAML file loaded by the scheduler process:
+
+  ```yaml
+  clear_leaderboards:
+    cron: "0 0 * * *"
+    class: ClearLeaderboards
+  ```
+
+Both need the `resque-scheduler` process running alongside your workers.
 
 ### Documentation
 
@@ -191,9 +201,9 @@ a worker is available (just like any other resque job).
 time is in the past, the job moves from the delayed queue to the actual resque
 work queue and will be completed as workers are free to process it.
 
-Also supported is `Resque.enqueue_at` which takes a timestamp to queue the
-job, and `Resque.enqueue_at_with_queue` which takes both a timestamp and a
-queue name:
+`Resque.enqueue_at` does the same thing with a time instead of a delay, and
+`Resque.enqueue_at_with_queue` also takes the queue name to use instead of the
+job class's queue:
 
 ```ruby
 Resque.enqueue_at_with_queue(
@@ -449,6 +459,11 @@ must pass the following to `resque-scheduler` initialization (see *Installation*
 Resque::Scheduler.dynamic = true
 ```
 
+Set it in every process that reads or changes the schedule, such as a Rails
+initializer, not just in the `resque:setup_schedule` task. The web UI only
+reloads dynamic schedules and shows their Delete button when `dynamic` is set
+in the web process.
+
 **NOTE**: In order to delete dynamic schedules via `resque-web` in the
 "Schedule" tab, you must include the `Rack::MethodOverride` middleware (in
 `config.ru` or equivalent).
@@ -656,10 +671,27 @@ The Delayed tab's search matches job class names, or job arguments when
 
 #### How do I get the schedule tabs to show up???
 
-To get these to show up you need to pass a file to `resque-web` to tell it to
-include the `resque-scheduler` plugin and the resque-schedule server extension
-to the resque-web sinatra app.  Unless you're running redis on localhost, you
-probably already have this file.  It probably looks something like this:
+The tabs extend Resque's own web UI, `Resque::Server`. They don't add tabs to
+the separate `resque-web` Rails engine gem.
+
+In a Rails app, the Railtie adds the tabs, so mounting `Resque::Server` in your
+routes is enough:
+
+```ruby
+# config/routes.rb
+require 'resque/server'
+
+Rails.application.routes.draw do
+  mount Resque::Server.new, at: '/resque'
+end
+```
+
+In another Rack app, `require 'resque/scheduler/server'` before you mount or
+run `Resque::Server`.
+
+To run the standalone `resque-web` command instead, pass it a file that
+requires the `resque-scheduler` plugin and server extension.  Unless you're
+running redis on localhost, you probably already have this file.  It probably looks something like this:
 
 ```ruby
 require 'resque' # include resque so we can configure it
@@ -680,7 +712,7 @@ You'll want to make sure you load the schedule in this file as well.
 Something like this:
 
 ```ruby
-Resque.schedule = YAML.load_file(File.join(RAILS_ROOT, 'config/resque_schedule.yml')) # load the schedule
+Resque.schedule = YAML.load_file('config/resque_schedule.yml') # load the schedule
 ```
 
 Now make sure you're passing that file to resque-web like so:
@@ -782,6 +814,10 @@ on a dedicated Redis database.  While making and managing scheduled tasks,
 latency and stability issues if `resque-scheduler` is hosted on a Redis instance
 storing a large number of keys (such as those written by a different system
 hosted on the same Redis instance).
+
+`resque-scheduler` relies on `WATCH`/`MULTI` transactions and commands that touch
+several keys at once, so it needs a single Redis server (replicas are fine). It
+doesn't work with a sharded `Redis::Distributed` connection or Redis Cluster.
 
 #### Compatibility Notes
 
