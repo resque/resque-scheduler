@@ -462,7 +462,8 @@ Resque::Scheduler.dynamic = true
 Set it in every process that reads or changes the schedule, such as a Rails
 initializer, not just in the `resque:setup_schedule` task. The web UI only
 reloads dynamic schedules and shows their Delete button when `dynamic` is set
-in the web process.
+in the web process. A schedule set from a process other than the scheduler also
+needs `persist: true` (see below), or only that process knows about it.
 
 **NOTE**: In order to delete dynamic schedules via `resque-web` in the
 "Schedule" tab, you must include the `Rack::MethodOverride` middleware (in
@@ -712,7 +713,7 @@ You'll want to make sure you load the schedule in this file as well.
 Something like this:
 
 ```ruby
-Resque.schedule = YAML.load_file('config/resque_schedule.yml') # load the schedule
+Resque.schedule = YAML.load_file(File.expand_path('resque_schedule.yml', __dir__)) # load the schedule
 ```
 
 Now make sure you're passing that file to resque-web like so:
