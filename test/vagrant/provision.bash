@@ -20,6 +20,9 @@ apt-get install --no-install-suggests -yq \
   redis-server \
   screen
 
+sed -i 's/^port 6379$/port 9736/' /etc/redis/redis.conf
+service redis-server restart
+
 exec sudo -u vagrant \
   HOME=/home/vagrant \
   /vagrant/test/vagrant/provision-as-vagrant.bash

@@ -13,7 +13,7 @@ services:
       RUFUS_SCHEDULER: "3.6"
       RACK_VERSION: "3"
       COVERAGE: "1"
-      REDIS_URL: "redis://redis:6379"
+      REDIS_URL: "redis://redis:9736"
     depends_on:
       - redis
     # Runs app on the same network as the redis container, allows "forwardPorts" in devcontainer.json function
@@ -21,9 +21,10 @@ services:
 
   redis:
     image: redis:latest
+    command: redis-server --port 9736
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:9736:9736"
     volumes:
       - redis-data:/data
 

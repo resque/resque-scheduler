@@ -22,7 +22,7 @@
   },
   
   // Use 'forwardPorts' to make a list of ports inside the container available locally
-  "forwardPorts": [6379],
+  "forwardPorts": [9736],
   
   // Use 'postCreateCommand' to run commands after the container is created
   "postCreateCommand": "bundle install",
