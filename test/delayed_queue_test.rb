@@ -1005,6 +1005,21 @@ context 'DelayedQueue' do
     assert_equal 1, Resque.delayed_timestamp_size(t)
   end
 
+  test 'remove_delayed_in_queue_from_timestamp only removes the job ' \
+       'in the given queue' do
+    t = Time.now + 120
+    Resque.enqueue_at(t, SomeIvarJob, 'foo')
+    Resque.enqueue_at_with_queue('elsewhere', t, SomeIvarJob, 'foo')
+
+    assert_equal(
+      0, Resque.remove_delayed_in_queue_from_timestamp(t, SomeIvarJob, 'nowhere', 'foo')
+    )
+    assert_equal(
+      1, Resque.remove_delayed_in_queue_from_timestamp(t, SomeIvarJob, 'elsewhere', 'foo')
+    )
+    assert_equal ['ivar'], Resque.delayed_timestamp_peek(t, 0, 10).map { |j| j['queue'] }
+  end
+
   test 'remove_delayed_job_from_timestamp returns the number of ' \
        'items removed' do
     t = Time.now + 120

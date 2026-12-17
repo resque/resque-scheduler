@@ -126,10 +126,13 @@ module Resque
         end
 
         def delayed_cancel_now
-          klass = Resque::Scheduler::Util.constantize(params['klass'])
-          timestamp = params['timestamp']
+          klass = params['klass']
+          queue = params['queue'] ||
+                  Resque.queue_from_class(Resque::Scheduler::Util.constantize(klass))
           args = Resque.decode params['args']
-          Resque.remove_delayed_job_from_timestamp(timestamp, klass, *args)
+          Resque.remove_delayed_in_queue_from_timestamp(
+            params['timestamp'], klass, queue, *args
+          )
           redirect u('/delayed')
         end
 

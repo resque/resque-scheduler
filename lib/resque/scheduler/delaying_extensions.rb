@@ -265,10 +265,18 @@ module Resque
       # O(N) where N is the number of jobs scheduled to fire at the given
       # timestamp
       def remove_delayed_job_from_timestamp(timestamp, klass, *args)
+        remove_delayed_in_queue_from_timestamp(
+          timestamp, klass, queue_from_class(klass), *args
+        )
+      end
+
+      # Same as remove_delayed_job_from_timestamp, for a job enqueued with an
+      # explicit queue
+      def remove_delayed_in_queue_from_timestamp(timestamp, klass, queue, *args)
         return 0 if Resque.inline?
 
         key = "delayed:#{timestamp.to_i}"
-        encoded_job = encode(job_to_hash(klass, args))
+        encoded_job = encode(job_to_hash_with_queue(queue, klass, args))
 
         redis.srem("timestamps:#{encoded_job}", [key])
         count = redis.lrem(key, 0, encoded_job)
