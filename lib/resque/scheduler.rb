@@ -429,9 +429,9 @@ module Resque
       def poll_sleep_loop
         @sleeping = true
         if poll_sleep_amount > 0
-          start = Time.now
+          start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           loop do
-            elapsed_sleep = (Time.now - start)
+            elapsed_sleep = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
             remaining_sleep = poll_sleep_amount - elapsed_sleep
             @do_break = false
             if remaining_sleep <= 0
