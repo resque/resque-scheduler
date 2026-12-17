@@ -100,12 +100,15 @@ module Resque
         schedule[name]
       end
 
-      # remove a given schedule by name
+      # remove one schedule by name, or several given an array of names
       # Preventing a reload is optional and available to batch operations
-      def remove_schedule(name, reload = true)
-        non_persistent_schedules.delete(name)
-        redis.hdel(:persistent_schedules, name)
-        redis.sadd(:schedules_changed, [name])
+      def remove_schedule(names, reload = true)
+        names = Array(names)
+        return if names.empty?
+
+        names.each { |name| non_persistent_schedules.delete(name) }
+        redis.hdel(:persistent_schedules, names)
+        redis.sadd(:schedules_changed, names)
 
         reload_schedule! if reload
       end
