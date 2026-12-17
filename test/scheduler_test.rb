@@ -428,6 +428,16 @@ context 'Resque::Scheduler' do
     assert_equal 0, Resque.redis.scard(:schedules_changed)
   end
 
+  test 'update_schedule keeps the changed names when the reload fails' do
+    Resque::Scheduler.dynamic = true
+    Resque.remove_schedule(%w(job1 job2), false)
+
+    Resque.expects(:reload_schedule!).raises(Redis::TimeoutError)
+    assert_raises(Redis::TimeoutError) { Resque::Scheduler.update_schedule }
+
+    assert_equal %w(job1 job2), Resque.redis.smembers(:schedules_changed).sort
+  end
+
   test 'concurrent update_schedule calls' do
     Resque::Scheduler.dynamic = true
     Resque::Scheduler.load_schedule!

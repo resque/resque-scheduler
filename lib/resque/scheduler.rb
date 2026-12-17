@@ -395,7 +395,12 @@ module Resque
             schedule_names = Resque.redis.spop(:schedules_changed, 1000)
             break if schedule_names.empty?
 
-            Resque.reload_schedule!
+            begin
+              Resque.reload_schedule!
+            rescue StandardError
+              Resque.redis.sadd(:schedules_changed, schedule_names)
+              raise
+            end
             schedule_names.each do |schedule_name|
               unschedule_job(schedule_name)
               config = Resque.schedule[schedule_name]
