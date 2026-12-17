@@ -29,6 +29,17 @@ context 'Resque::Scheduler' do
     Resque::Scheduler.enqueue_from_config(config)
   end
 
+  test 'poll_sleep_loop is not stretched by the wall clock going backwards' do
+    Resque::Scheduler.poll_sleep_amount = 5
+    now = Time.now
+    Time.stubs(:now).returns(now, now - 3600)
+    Resque::Scheduler.expects(:sleep).with { |seconds| seconds <= 5 }.raises(Interrupt)
+
+    Resque::Scheduler.send(:poll_sleep_loop)
+  ensure
+    Resque::Scheduler.poll_sleep_amount = nil
+  end
+
   context 'enqueue_from_config hooks' do
     def config
       {
