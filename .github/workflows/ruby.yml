@@ -16,7 +16,7 @@ jobs:
       redis:
         image: redis
         ports:
-          - 6379:6379
+          - 9736:6379
     strategy:
       fail-fast: false
       matrix:
