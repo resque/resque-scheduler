@@ -11,6 +11,14 @@ $LOAD_PATH.unshift File.dirname(File.expand_path(__FILE__)) + '/../lib'
 require 'resque-scheduler'
 require 'resque/scheduler/server'
 
+Resque.redis = 'localhost:9736'
+begin
+  Resque.redis.ping
+rescue Redis::CannotConnectError
+  abort 'The tests need a Redis they can flush on localhost:9736. ' \
+        'Start one with: docker run --rm -d -p 9736:6379 redis'
+end
+
 # Raise on Redis deprecations if we're using a modern enough version of the Resque gem
 if Redis.respond_to?(:'raise_deprecations=')
   new_resque_version = Gem.loaded_specs['resque'].version >= Gem::Version.create('2.4')
