@@ -394,6 +394,22 @@ context 'on POST to /delayed/cancel_now' do
     assert_equal remaining, Resque.delayed_queue_peek(0, 10)
   end
 
+  test 'removes a job enqueued with an explicit queue' do
+    timestamp = Time.now + 50
+    Resque.enqueue_at_with_queue('elsewhere', timestamp, SomeIvarJob, 'arg')
+
+    post '/delayed/search', 'search' => 'ivar'
+    assert last_response.body.include?('name="queue" value="elsewhere"')
+
+    post '/delayed/cancel_now',
+         'timestamp' => timestamp.to_i,
+         'klass'     => SomeIvarJob.name,
+         'queue'     => 'elsewhere',
+         'args'      => Resque.encode(['arg'])
+
+    assert_equal 0, Resque.delayed_timestamp_size(timestamp)
+  end
+
   test 'does not remove the job if the params do not match' do
     timestamps = Resque.delayed_queue_peek(0, 10)
 
