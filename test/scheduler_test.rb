@@ -643,12 +643,22 @@ context 'Resque::Scheduler' do
       assert_equal %w(on), persisted
     end
 
+    test 'set_schedule with persist: false replaces a persisted schedule' do
+      Resque.set_schedule('job', 'cron' => '* * * * *', 'class' => 'SomeIvarJob')
+      Resque.set_schedule('job', 'cron' => '0 * * * *', 'class' => 'SomeIvarJob',
+                                 'persist' => false)
+
+      assert_equal [], persisted
+      assert_equal '0 * * * *', Resque.fetch_schedule('job')['cron']
+    end
+
     test 'schedule= only persists entries that set persist: true' do
       [true, false].each do |setting|
         Resque.data_store.redis.flushall
         Resque::Scheduler.persist_dynamic_schedules = setting
         Resque.schedule = {
           'static' => { 'cron' => '* * * * *', 'class' => 'SomeIvarJob' },
+          'blank' => { 'cron' => '* * * * *', 'class' => 'SomeIvarJob', 'persist' => nil },
           'kept' => { 'cron' => '* * * * *', 'class' => 'SomeIvarJob', 'persist' => true }
         }
 
