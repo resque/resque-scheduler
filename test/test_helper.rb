@@ -16,7 +16,7 @@ begin
   Resque.redis.ping
 rescue Redis::CannotConnectError
   abort 'The tests need a Redis they can flush on localhost:9736. ' \
-        'Start one with: docker run --rm -d -p 9736:6379 redis'
+        'Start one with: docker run --rm -d -p 127.0.0.1:9736:6379 redis'
 end
 
 # Raise on Redis deprecations if we're using a modern enough version of the Resque gem

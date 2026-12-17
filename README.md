@@ -742,7 +742,7 @@ that happens in CI:
 bundle install
 
 # Start a throwaway Redis for the tests
-docker run --rm -d -p 9736:6379 redis
+docker run --rm -d -p 127.0.0.1:9736:6379 redis
 
 # Make sure tests are green before you change stuff
 bundle exec rubocop && bundle exec rake
