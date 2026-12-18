@@ -71,12 +71,12 @@ The following environment variables are set to match the test matrix:
 ## Services
 
 ### Redis
-Redis is available at `redis://redis:6379` or via `localhost:6379` from within the container.
+Redis is available at `redis://redis:9736` or via `localhost:9736` from within the container.
 
 To connect to Redis CLI:
 
 ```bash
-redis-cli -h redis
+redis-cli -h redis -p 9736
 ```
 
 ## Troubleshooting
@@ -95,7 +95,7 @@ bundle install
 Make sure Redis is running:
 
 ```bash
-redis-cli -h redis ping
+redis-cli -h redis -p 9736 ping
 ```
 
 Should return `PONG`.
