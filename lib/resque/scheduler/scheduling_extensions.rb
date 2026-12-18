@@ -48,7 +48,8 @@ module Resque
         prepared_schedules = prepare_schedules(schedule_hash)
 
         prepared_schedules.each do |schedule, config|
-          set_schedule(schedule, config, false)
+          persist = config.delete(:persist) || config.delete('persist')
+          write_schedule(schedule, config, persist)
         end
 
         # ensure only return the successfully saved data!
@@ -83,15 +84,11 @@ module Resque
       #
       # Preventing a reload is optional and available to batch operations
       def set_schedule(name, config, reload = true)
-        persist = config.delete(:persist) || config.delete('persist')
+        persist = config.delete(:persist)
+        persist = config.delete('persist') if persist.nil?
+        persist = Resque::Scheduler.persist_dynamic_schedules if persist.nil?
 
-        if persist
-          redis.hset(:persistent_schedules, name, encode(config))
-        else
-          non_persistent_schedules[name] = decode(encode(config))
-        end
-
-        redis.sadd(:schedules_changed, [name])
+        write_schedule(name, config, persist)
         reload_schedule! if reload
       end
 
@@ -111,6 +108,16 @@ module Resque
       end
 
       private
+
+      def write_schedule(name, config, persist)
+        if persist
+          redis.hset(:persistent_schedules, name, encode(config))
+        else
+          non_persistent_schedules[name] = decode(encode(config))
+        end
+
+        redis.sadd(:schedules_changed, [name])
+      end
 
       # we store our non-persistent schedules in this hash
       def non_persistent_schedules

@@ -459,6 +459,19 @@ must survive a resque-scheduler restart or not. This is done by setting the `per
 for the schedule: it is a boolean value, if set the schedule will persist a restart. By default,
 a schedule will not be persisted.
 
+A schedule that is not persisted only exists in the process that called `set_schedule`, so the
+scheduler drops one that was set from a web, console or worker process. To persist every
+`set_schedule` call that doesn't pass `persist: false`, set this in those processes:
+
+```ruby
+Resque::Scheduler.persist_dynamic_schedules = true # or PERSIST_DYNAMIC_SCHEDULES=true
+```
+
+Schedules loaded with `Resque.schedule=` (e.g. from YAML) are only persisted if they set
+`persist: true`, whatever this setting is. A persisted schedule takes precedence over a
+non-persisted one with the same name, so `remove_schedule` it before setting it again with
+`persist: false`.
+
 The job to be scheduled must be a valid Resque job class.
 
 For example, suppose you have a SendEmail job which sends emails. The `perform` method of the

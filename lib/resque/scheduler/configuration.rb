@@ -84,6 +84,18 @@ module Resque
         end
       end
 
+      # If true, set_schedule persists a schedule unless it passes
+      # persist: false
+      attr_writer :persist_dynamic_schedules
+
+      def persist_dynamic_schedules
+        if @persist_dynamic_schedules.nil?
+          to_bool(environment['PERSIST_DYNAMIC_SCHEDULES'])
+        else
+          @persist_dynamic_schedules
+        end
+      end
+
       # Amount of time in seconds to sleep between polls of the delayed
       # queue.  Defaults to 5
       attr_writer :poll_sleep_amount
