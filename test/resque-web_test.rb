@@ -46,6 +46,7 @@ context 'on GET to /schedule without an explicit queue' do
   setup do
     Resque.schedule = {
       'some_ivar_job' => { 'every' => ['1m'], 'class' => 'SomeIvarJob' },
+      'queueless_job' => { 'every' => ['1m'], 'class' => 'SomeJob' },
       'unloaded_job' => { 'every' => ['1m'], 'class' => 'NotLoadedJob' },
       'raising_job' => { 'every' => ['1m'], 'class' => 'RaisingQueueActiveJob' }
     }
