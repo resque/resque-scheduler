@@ -392,14 +392,19 @@ module Resque
         if Resque.redis.scard(:schedules_changed) > 0
           procline 'Updating schedule'
           loop do
-            schedule_name = Resque.redis.spop(:schedules_changed)
-            break unless schedule_name
-            Resque.reload_schedule!
-            if Resque.schedule.keys.include?(schedule_name)
+            schedule_names = Resque.redis.spop(:schedules_changed, 1000)
+            break if schedule_names.empty?
+
+            begin
+              Resque.reload_schedule!
+            rescue StandardError
+              Resque.redis.sadd(:schedules_changed, schedule_names)
+              raise
+            end
+            schedule_names.each do |schedule_name|
               unschedule_job(schedule_name)
-              load_schedule_job(schedule_name, Resque.schedule[schedule_name])
-            else
-              unschedule_job(schedule_name)
+              config = Resque.schedule[schedule_name]
+              load_schedule_job(schedule_name, config) if config
             end
           end
           procline 'Schedules Loaded'
