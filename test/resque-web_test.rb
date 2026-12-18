@@ -79,7 +79,7 @@ context 'on GET to /schedule with scheduled jobs' do
     Resque::Scheduler.stubs(:dynamic).returns(true)
     get '/schedule'
 
-    assert last_response.body.include?('Delete')
+    assert last_response.body.include?('value="Delete" class="confirmSubmission"')
   end
 
   test "doesn't allow delete when static" do
