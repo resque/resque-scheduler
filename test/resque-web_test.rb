@@ -16,6 +16,10 @@ class OptionsQueueActiveJob < ActiveJob::Base
   queue_as { arguments.first['queue'] }
 end
 
+class RaisingQueueActiveJob < ActiveJob::Base
+  queue_as { raise ArgumentError }
+end
+
 context 'on GET to /schedule' do
   setup { get '/schedule' }
 
@@ -35,6 +39,26 @@ context 'on GET to /schedule with a numeric every' do
 
   test 'shows the interval in seconds' do
     assert last_response.body.include?('every: 30s (first in 120s)')
+  end
+end
+
+context 'on GET to /schedule without an explicit queue' do
+  setup do
+    Resque.schedule = {
+      'some_ivar_job' => { 'every' => ['1m'], 'class' => 'SomeIvarJob' },
+      'queueless_job' => { 'every' => ['1m'], 'class' => 'SomeJob' },
+      'unloaded_job' => { 'every' => ['1m'], 'class' => 'NotLoadedJob' },
+      'raising_job' => { 'every' => ['1m'], 'class' => 'RaisingQueueActiveJob' }
+    }
+    get '/schedule'
+  end
+
+  test 'shows the queue from the class and tolerates classes it cannot resolve' do
+    assert last_response.ok?
+    assert last_response.body.include?('<td>ivar</td>')
+    assert last_response.body.include?('NotLoadedJob')
+    assert last_response.body.include?('RaisingQueueActiveJob')
+    refute last_response.body.include?('<td>false</td>')
   end
 end
 

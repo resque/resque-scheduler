@@ -156,7 +156,9 @@ module Resque
             return klass.new(*params).queue_name
           end
 
-          Resque.queue_from_class(klass)
+          Resque.queue_from_class(klass) || nil
+        rescue StandardError
+          nil
         end
 
         def find_job(term, field = 'class')
