@@ -2,6 +2,26 @@
 
 **ATTN**: This project uses [semantic versioning](http://semver.org/).
 
+## [5.2.0] - 2026-12-22
+### Added
+* `persist_dynamic_schedules` config and `PERSIST_DYNAMIC_SCHEDULES` to persist schedules set with `set_schedule` unless they pass `persist: false` by @neuromanskie in #865
+* Remove several schedules at once by passing an array to `remove_schedule`, with one reload by @neuromanskie in #862
+* `Resque.remove_delayed_in_queue_from_timestamp` to remove a delayed job from an explicit queue by @neuromanskie in #863
+
+### Changed
+* Reload the schedule once per batch of changed schedules instead of once per schedule by @neuromanskie in #862
+* Confirm before deleting a dynamic schedule in the web UI by @neuromanskie in #864
+* Run the tests against a dedicated Redis on `localhost:9736` by @neuromanskie in #861
+* Document delayed vs scheduled jobs, web UI setup and unsupported sharded Redis in the README by @neuromanskie in #866
+
+### Fixed
+* Parse `DISABLE_DELAYED_REQUEUE_BATCHES=false` as false by @neuromanskie in #856
+* Show working jobs in delayed search by @neuromanskie in #857
+* Leave the Schedule tab's Queue column blank instead of failing or showing `false` when a class can't be loaded, its `queue_as` raises or it has no queue by @neuromanskie in #858
+* Show Active Job `queue_as` queues on the Schedule tab by @top-sigrid in #859
+* Cancel delayed jobs enqueued with an explicit queue from the web UI by @neuromanskie in #863
+* Use a monotonic clock in `poll_sleep_loop` by @neuromanskie in #860
+
 ## [5.1.1] - 2026-11-02
 ### Fixed
 * Enqueue batched delayed jobs outside the Redis transaction so a conflicted batch is no longer enqueued twice and enqueue hooks can use Redis by @neuromanskie in #850
