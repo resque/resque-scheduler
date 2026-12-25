@@ -122,7 +122,7 @@ module Resque
 
       # modify interval type value to value with options if options available
       def optionizate_interval_value(value)
-        args = value
+        args = value.dup
         if args.is_a?(::Array)
           return args.first if args.size > 2 || !args.last.is_a?(::Hash)
           # symbolize keys of hash for options
