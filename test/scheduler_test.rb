@@ -228,6 +228,22 @@ context 'Resque::Scheduler' do
     assert job.opts.keys.include?(:first_in)
   end
 
+  test 'reload_schedule! keeps the options of every' do
+    Resque.schedule = {
+      'some_ivar_job' => {
+        'every' => ['30s', { 'first_in' => '60s' }],
+        'class' => 'SomeIvarJob',
+        'args' => '/tmp'
+      }
+    }
+
+    2.times do
+      Resque::Scheduler.reload_schedule!
+      job = Resque::Scheduler.scheduled_jobs['some_ivar_job']
+      assert_equal('60s', job.opts[:first_in])
+    end
+  end
+
   test 'load_schedule_job with every fixnum' do
     Resque::Scheduler.load_schedule_job(
       'some_ivar_job',

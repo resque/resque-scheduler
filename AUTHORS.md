@@ -73,6 +73,7 @@ Resque Scheduler authors
 - Tony Lewis
 - Tom Crayford
 - Tsu-Shiuan Lin
+- Vikash Agarwal
 - Vincent Zhu
 - Vladislav Shub
 - V Sreekanth
