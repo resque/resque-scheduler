@@ -26,12 +26,6 @@ if Redis.respond_to?(:'raise_deprecations=')
   Redis.raise_deprecations = new_resque_version && new_redis_version
 end
 
-if RUBY_VERSION >= '2.7.0'
-  Mocha.configure do |c|
-    c.strict_keyword_argument_matching = true
-  end
-end
-
 ##
 # test/spec/mini 3
 # original work: http://gist.github.com/25455
