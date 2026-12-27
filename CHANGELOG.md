@@ -2,6 +2,13 @@
 
 **ATTN**: This project uses [semantic versioning](http://semver.org/).
 
+## [5.2.1] - 2026-12-27
+### Changed
+* Run the tests with Mocha 4 by @vikashagarwal in #869
+
+### Fixed
+* Keep the options of `every` and `cron`, such as `first_in`, when the schedule is reloaded by @vikashagarwal in #868
+
 ## [5.2.0] - 2026-12-22
 ### Added
 * `persist_dynamic_schedules` config and `PERSIST_DYNAMIC_SCHEDULES` to persist schedules set with `set_schedule` unless they pass `persist: false` by @neuromanskie in #865
