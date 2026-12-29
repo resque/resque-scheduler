@@ -376,6 +376,50 @@ context 'POST /schedule/requeue_with_params' do
   end
 end
 
+context 'POST /schedule/requeue after another process changed the schedule' do
+  setup do
+    Resque.data_store.redis.flushall
+    Resque::Scheduler.stubs(:dynamic).returns(true)
+    persist('class' => 'SomeIvarJob', 'every' => '1h', 'args' => 'old')
+    Resque.reload_schedule!
+  end
+
+  teardown do
+    Resque.data_store.redis.flushall
+    Resque.reload_schedule!
+  end
+
+  def persist(config)
+    Resque.redis.hset(:persistent_schedules, 'report', Resque.encode(config))
+  end
+
+  test 'queues the job as it is now' do
+    persist('class' => 'SomeIvarJob', 'every' => '1h', 'args' => 'new')
+    post '/schedule/requeue', 'job_name' => 'report'
+
+    assert_equal 302, last_response.status
+    assert_equal ['new'], Resque.pop(:ivar)['args']
+  end
+
+  test 'is a 404 when the schedule is gone' do
+    Resque.redis.hdel(:persistent_schedules, 'report')
+
+    %w(requeue requeue_with_params).each do |action|
+      post "/schedule/#{action}", 'job_name' => 'report'
+      assert_equal 404, last_response.status
+    end
+    assert_equal 0, Resque.size(:ivar)
+  end
+
+  test 'adds submitted params after args that are not a hash' do
+    persist('class' => 'SomeIvarJob', 'every' => '1h', 'args' => 'daily',
+            'parameters' => { 'day' => {} })
+    post '/schedule/requeue_with_params', 'job_name' => 'report', 'day' => 'monday'
+
+    assert_equal ['daily', { 'day' => 'monday' }], Resque.pop(:ivar)['args']
+  end
+end
+
 context 'on POST to /delayed/search' do
   setup do
     t = Time.now + 60

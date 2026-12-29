@@ -43,7 +43,7 @@ module Resque
 
         def schedule_requeue
           @job_name = params['job_name'] || params[:job_name]
-          config = Resque.schedule[@job_name]
+          config = current_schedule(@job_name)
           @parameters = config['parameters'] || config[:parameters]
           if @parameters
             erb scheduler_template('requeue-params')
@@ -55,21 +55,31 @@ module Resque
 
         def schedule_requeue_with_params
           job_name = params['job_name'] || params[:job_name]
-          config = Resque.schedule[job_name]
+          config = current_schedule(job_name)
           # Build args hash from post data (removing the job name)
           submitted_args = params.reject do |key, _value|
             key == 'job_name' || key == :job_name
           end
 
           # Merge constructed args hash with existing args hash for
-          # the job, if it exists
+          # the job, if it exists. Any other args are kept in front of it.
           config_args = config['args'] || config[:args] || {}
-          config_args = config_args.merge(submitted_args)
+          config_args = if config_args.is_a?(Hash)
+                          config_args.merge(submitted_args)
+                        else
+                          [*config_args, submitted_args]
+                        end
 
           # Insert the args hash into config and queue the resque job
           config = config.merge('args' => config_args)
           Resque::Scheduler.enqueue_from_config(config, :recurring)
           redirect u('/overview')
+        end
+
+        # Another process may have changed the schedule since this one loaded it.
+        def current_schedule(name)
+          Resque.reload_schedule! if Resque::Scheduler.dynamic
+          Resque.schedule[name] || halt(404, 'Schedule not found')
         end
 
         def delete_schedule
