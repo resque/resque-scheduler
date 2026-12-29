@@ -127,13 +127,23 @@ module Resque
         @non_persistent_schedules ||= {}
       end
 
-      # reads the persistent schedules from redis
+      # reads the persistent schedules from redis, skipping invalid ones
       def persistent_schedules
-        redis.hgetall(:persistent_schedules).tap do |h|
-          h.each do |name, config|
-            h[name] = decode(config)
+        redis.hgetall(:persistent_schedules).each_with_object({}) do |(name, value), schedules|
+          config = decode_schedule(value)
+          if config
+            schedules[name] = config
+          else
+            Resque::Scheduler.log_error "Invalid persistent schedule #{name} - skipping"
           end
         end
+      end
+
+      def decode_schedule(encoded)
+        config = decode(encoded)
+        config if config.is_a?(Hash)
+      rescue Resque::Helpers::DecodeException
+        nil
       end
 
       def prepare_schedules(schedule_hash)
