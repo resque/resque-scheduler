@@ -237,7 +237,8 @@ context 'on GET to /delayed' do
     test "contains link to all schedules for class #{job['class']}" do
       Resque.enqueue_at(Time.now + job['t'], job['class'], *job['args'])
       get '/delayed'
-      assert !(last_response.body =~ %r{/delayed/jobs/#{CGI.escape(job['class'].to_s)}}).nil?
+      assert_includes CGI.unescapeHTML(last_response.body),
+                      "/delayed/jobs/#{CGI.escape(job['class'].to_s)}"
     end
   end
 end
