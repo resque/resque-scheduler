@@ -1130,7 +1130,7 @@ context 'DelayedQueue non-batch delayed item queue' do
     assert_equal(90, Resque.size(Resque.queue_from_class(SomeIvarJob)))
   end
 
-  test 'handle_delayed_items continues after an entry that is not JSON' do
+  test 'enqueue_delayed_items_for_timestamp continues after an entry that is not JSON' do
     t = Time.now - 60
     Resque.delayed_push(t, class: 'SomeIvarJob', args: [1])
     Resque.redis.rpush("delayed:#{t.to_i}", '{oops')
@@ -1138,7 +1138,9 @@ context 'DelayedQueue non-batch delayed item queue' do
     ExceptionHandlerClass.expects(:on_enqueue_failure)
                          .with({}, instance_of(Resque::Helpers::DecodeException))
 
-    with_failure_handler(ExceptionHandlerClass) { Resque::Scheduler.handle_delayed_items }
+    with_failure_handler(ExceptionHandlerClass) do
+      Resque::Scheduler.enqueue_delayed_items_for_timestamp(t)
+    end
 
     assert_equal([[1], [2]], Array.new(2) { Resque.pop(:ivar)['args'] })
     assert_equal(0, Resque.delayed_queue_schedule_size)
@@ -1227,7 +1229,7 @@ context 'DelayedQueue batch delayed item queue' do
     assert_equal(0, Resque.delayed_queue_schedule_size)
   end
 
-  test 'handle_delayed_items continues after an entry that is not JSON' do
+  test 'enqueue_delayed_items_for_timestamp continues after an entry that is not JSON' do
     t = Time.now - 60
     Resque.delayed_push(t, class: 'SomeIvarJob', args: [1])
     Resque.redis.rpush("delayed:#{t.to_i}", '{oops')
@@ -1235,7 +1237,9 @@ context 'DelayedQueue batch delayed item queue' do
     ExceptionHandlerClass.expects(:on_enqueue_failure)
                          .with({}, instance_of(Resque::Helpers::DecodeException))
 
-    with_failure_handler(ExceptionHandlerClass) { Resque::Scheduler.handle_delayed_items }
+    with_failure_handler(ExceptionHandlerClass) do
+      Resque::Scheduler.enqueue_delayed_items_for_timestamp(t)
+    end
 
     assert_equal([[1], [2]], Array.new(2) { Resque.pop(:ivar)['args'] })
     assert_equal(0, Resque.delayed_queue_schedule_size)

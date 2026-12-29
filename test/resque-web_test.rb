@@ -576,6 +576,14 @@ context 'with malformed entries in Redis' do
     end
   end
 
+  test 'queue now removes an entry that is not JSON' do
+    Resque.redis.rpush("delayed:#{@timestamp}", '{oops')
+    post '/delayed/queue_now', 'timestamp' => @timestamp
+
+    assert_equal 0, Resque.delayed_timestamp_size(@timestamp)
+    refute last_response.body.include?('Unable to remove item')
+  end
+
   test 'the schedule page shows the other schedules' do
     Resque.redis.hset(:persistent_schedules, 'not_json', '{oops')
     Resque.schedule = {

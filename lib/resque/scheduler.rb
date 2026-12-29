@@ -218,7 +218,7 @@ module Resque
         item
       rescue Resque::Helpers::DecodeException => e
         failure_handler.on_enqueue_failure({}, e)
-        nil
+        {}
       end
 
       def batch_delayed_items?
