@@ -145,6 +145,37 @@ context 'on GET to /schedule with markup in the environment and master lock' do
   end
 end
 
+context 'with markup in the mount point' do
+  setup do
+    Resque.schedule = {
+      'report' => { 'every' => '1h', 'class' => 'SomeIvarJob', 'parameters' => { 'day' => {} } }
+    }
+    2.times { |i| Resque.enqueue_at(Time.now + 60 + i, SomeIvarJob, i) }
+    Resque.enqueue_at(Time.now + 60, SomeIvarJob)
+    Resque::Scheduler.stubs(:dynamic).returns(true)
+  end
+
+  teardown do
+    Resque.reset_delayed_queue
+    Resque.schedule = {}
+  end
+
+  [
+    [:get, '/schedule'], [:get, '/delayed'],
+    [:post, '/schedule/requeue', { 'job_name' => 'report' }],
+    [:post, '/delayed/search', { 'search' => 'ivar' }]
+  ].each do |verb, path, params|
+    test "#{verb} #{path} escapes it" do
+      mount = %q{/"><svg onload=alert(1)>}
+      public_send(verb, path, params || {}, 'SCRIPT_NAME' => mount)
+
+      assert last_response.ok?
+      refute last_response.body.include?(mount)
+      assert last_response.body.include?(Rack::Utils.escape_html(mount))
+    end
+  end
+end
+
 context 'on GET to /schedule with Active Job classes' do
   test 'shows the queue set with queue_as' do
     Resque.schedule = {
@@ -206,7 +237,8 @@ context 'on GET to /delayed' do
     test "contains link to all schedules for class #{job['class']}" do
       Resque.enqueue_at(Time.now + job['t'], job['class'], *job['args'])
       get '/delayed'
-      assert !(last_response.body =~ %r{/delayed/jobs/#{CGI.escape(job['class'].to_s)}}).nil?
+      assert_includes CGI.unescapeHTML(last_response.body),
+                      "/delayed/jobs/#{CGI.escape(job['class'].to_s)}"
     end
   end
 end
