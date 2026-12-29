@@ -444,6 +444,8 @@ One can use following options for each parameter:
 {"foo"=>"baz", "a"=>"b"}
 ```
 
+If `args` isn't a hash, the parameters are added as a hash after the other args.
+
 **NOTE**: If user leaves the parameter value empty, it'll be sent as empty string.
 
 #### Dynamic schedules
