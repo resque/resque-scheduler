@@ -154,11 +154,10 @@ module Resque
 
         encoded_item = redis.lpop(key)
         redis.srem("timestamps:#{encoded_item}", [key])
-        item = decode(encoded_item)
 
         # If the list is empty, remove it.
         clean_up_timestamp(key, timestamp)
-        item
+        decode(encoded_item)
       end
 
       # Clears all jobs created with enqueue_at or enqueue_in

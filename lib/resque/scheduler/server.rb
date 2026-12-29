@@ -100,7 +100,7 @@ module Resque
 
         def delayed_search
           field = params[:search_args] == 'checked' ? 'args' : 'class'
-          @jobs = find_job(params[:search], field)
+          @jobs = find_job(params[:search].to_s, field)
           erb scheduler_template('search')
         end
 
@@ -127,9 +127,13 @@ module Resque
 
         def delayed_cancel_now
           klass = params['klass']
-          queue = params['queue'] ||
-                  Resque.queue_from_class(Resque::Scheduler::Util.constantize(klass))
-          args = Resque.decode params['args']
+          begin
+            queue = params['queue'] ||
+                    Resque.queue_from_class(Resque::Scheduler::Util.constantize(klass))
+            args = Resque.decode params['args']
+          rescue NameError, Resque::Helpers::DecodeException
+            halt 400, 'Invalid job'
+          end
           Resque.remove_delayed_in_queue_from_timestamp(
             params['timestamp'], klass, queue, *args
           )
@@ -162,6 +166,20 @@ module Resque
           Resque.queue_from_class(klass) || nil
         rescue StandardError
           nil
+        end
+
+        # An entry that isn't a job is shown as is in place of the class.
+        def peek_delayed_jobs(timestamp, start, count)
+          key = "delayed:#{timestamp.to_i}"
+          Resque.redis.lrange(key, start, start + count - 1).map do |entry|
+            job = begin
+              Resque.decode(entry)
+            rescue Resque::Helpers::DecodeException
+              nil
+            end
+            job = { 'class' => entry } unless job.is_a?(Hash)
+            job.merge('class' => job['class'].to_s)
+          end
         end
 
         def find_job(term, field = 'class')
@@ -200,7 +218,7 @@ module Resque
           every = [*every]
           s = 'every: ' << "#{every.first}#{'s' if every.first.is_a?(Numeric)}"
 
-          return s unless every.length > 1
+          return s unless every.last.is_a?(Hash)
 
           s << ' ('
           meta = every.last.map do |key, value|
@@ -225,7 +243,7 @@ module Resque
 
         def scheduled_in_this_env?(name)
           return true if rails_env(name).nil?
-          rails_env(name).split(/[\s,]+/).include?(Resque::Scheduler.env)
+          Resque::Scheduler.env_matches?(rails_env(name))
         end
 
         def rails_env(name)
@@ -250,9 +268,7 @@ module Resque
           [].tap do |dels|
             schedule_size = Resque.delayed_queue_schedule_size
             Resque.delayed_queue_peek(0, schedule_size).each do |d|
-              Resque.delayed_timestamp_peek(
-                d, 0, Resque.delayed_timestamp_size(d)
-              ).each do |j|
+              peek_delayed_jobs(d, 0, Resque.delayed_timestamp_size(d)).each do |j|
                 dels << j.merge!('timestamp' => d)
               end
             end

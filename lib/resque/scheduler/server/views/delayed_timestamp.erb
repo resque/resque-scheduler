@@ -9,7 +9,7 @@
     <th>Class</th>
     <th>Args</th>
   </tr>
-  <% jobs = resque.delayed_timestamp_peek(timestamp, start, 20) %>
+  <% jobs = peek_delayed_jobs(timestamp, start, 20) %>
   <% jobs.each do |job| %>
     <tr>
       <td class='class'><%= h job['class'] %></td>

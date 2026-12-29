@@ -424,6 +424,11 @@ context 'on POST to /delayed/search' do
     assert !last_response.body.include?('SomeIvarJob')
   end
 
+  test 'should not fail without a search term' do
+    post '/delayed/search'
+    assert last_response.ok?
+  end
+
   test 'should escape XSS attempt' do
     post '/delayed/search', 'search' => '"><script>alert(document.cookie);</script>"'
     assert !last_response.body.include?('<script>alert(document.cookie);</script>')
@@ -505,6 +510,13 @@ context 'on POST to /delayed/cancel_now' do
     assert_equal timestamps, Resque.delayed_queue_peek(0, 10)
   end
 
+  test 'rejects an unknown class or invalid args' do
+    [%w(NoSuchJob []), %w(SomeIvarJob {oops)].each do |klass, args|
+      post '/delayed/cancel_now', 'klass' => klass, 'args' => args
+      assert_equal 400, last_response.status
+    end
+  end
+
   test 'redirects to overview' do
     post '/delayed/cancel_now'
     assert last_response.status == 302
@@ -534,6 +546,55 @@ context 'on GET to /delayed/:timestamp' do
 
   test 'shows delayed_timestamp view' do
     assert last_response.status == 200
+  end
+end
+
+context 'with malformed entries in Redis' do
+  setup do
+    Resque.data_store.redis.flushall
+    @timestamp = Time.now.to_i + 3600
+  end
+
+  teardown do
+    Resque.data_store.redis.flushall
+    Resque.schedule = {}
+  end
+
+  ['{<oops', '"<oops"', '{"class":5,"args":[]}', '{"args":[]}'].each do |entry|
+    test "the delayed pages show #{entry}" do
+      Resque.redis.rpush("delayed:#{@timestamp}", entry)
+      Resque.redis.zadd(:delayed_queue_schedule, @timestamp, @timestamp)
+
+      get '/delayed'
+      assert last_response.ok?
+      get "/delayed/#{@timestamp}"
+      assert last_response.ok?
+      post '/delayed/search', 'search' => ''
+      assert last_response.ok?
+      refute last_response.body.include?('<oops')
+      assert last_response.body.include?('&lt;oops') if entry.include?('<oops')
+    end
+  end
+
+  test 'queue now removes an entry that is not JSON' do
+    Resque.redis.rpush("delayed:#{@timestamp}", '{oops')
+    post '/delayed/queue_now', 'timestamp' => @timestamp
+
+    assert_equal 0, Resque.delayed_timestamp_size(@timestamp)
+    refute last_response.body.include?('Unable to remove item')
+  end
+
+  test 'the schedule page shows the other schedules' do
+    Resque.redis.hset(:persistent_schedules, 'not_json', '{oops')
+    Resque.schedule = {
+      'odd_env' => {
+        'class' => 'SomeIvarJob', 'every' => %w(1h oops), 'rails_env' => %w(test)
+      }
+    }
+    get '/schedule'
+
+    assert last_response.ok?
+    assert last_response.body.include?('odd_env')
   end
 end
 

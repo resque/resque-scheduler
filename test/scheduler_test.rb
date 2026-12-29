@@ -213,6 +213,30 @@ context 'Resque::Scheduler' do
     assert_equal 1, Resque::Scheduler.rufus_scheduler.jobs.size
   end
 
+  test 'load_schedule continues after invalid persistent schedules' do
+    Resque::Scheduler.dynamic = true
+    {
+      'not_json' => '{oops', 'not_a_hash' => 'null',
+      'bad_every' => { 'class' => 'SomeIvarJob', 'every' => { 'oops' => 1 } }.to_json,
+      'good_job' => { 'class' => 'SomeIvarJob', 'every' => '1h' }.to_json
+    }.each { |name, config| Resque.redis.hset(:persistent_schedules, name, config) }
+
+    Resque::Scheduler.load_schedule!
+
+    assert_equal ['good_job'], Resque::Scheduler.scheduled_jobs.keys
+  end
+
+  test 'load_schedule_job accepts an array of envs' do
+    Resque::Scheduler.env = 'production'
+    { 'ours' => %w(staging production), 'theirs' => %w(staging) }.each do |name, envs|
+      Resque::Scheduler.load_schedule_job(
+        name, 'cron' => '* * * * *', 'class' => 'SomeIvarJob', 'rails_env' => envs
+      )
+    end
+
+    assert_equal ['ours'], Resque::Scheduler.scheduled_jobs.keys
+  end
+
   test 'load_schedule_job with every with options' do
     Resque::Scheduler.load_schedule_job(
       'some_ivar_job',

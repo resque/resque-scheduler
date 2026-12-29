@@ -161,7 +161,7 @@ module Resque
               job = rufus_scheduler.send(interval_type, *args) do
                 enqueue_recurring(name, config)
               end
-            rescue ArgumentError => e
+            rescue StandardError => e
               log_error "Invalid #{interval_type} schedule for #{name}: #{e.message} - skipping"
               return
             end
@@ -189,9 +189,9 @@ module Resque
       end
 
       # Returns true if the current env is non-nil and the configured env
-      # (which is a comma-split string) includes the current env.
+      # (a comma-split string or an array) includes the current env.
       def env_matches?(configured_env)
-        env && configured_env.split(/[\s,]+/).include?(env)
+        env && Array(configured_env).join(',').split(/[\s,]+/).include?(env)
       end
 
       # Handles queueing delayed items
@@ -216,6 +216,9 @@ module Resque
         end
 
         item
+      rescue Resque::Helpers::DecodeException => e
+        failure_handler.on_enqueue_failure({}, e)
+        {}
       end
 
       def batch_delayed_items?
@@ -266,7 +269,11 @@ module Resque
         return 0 unless (encoded_jobs = take_delayed_batch(timestamp_bucket_key, batch_size))
 
         encoded_jobs.each do |encoded_job|
-          enqueue(Resque.decode(encoded_job), :delayed)
+          begin
+            enqueue(Resque.decode(encoded_job), :delayed)
+          rescue Resque::Helpers::DecodeException => e
+            failure_handler.on_enqueue_failure({}, e)
+          end
         end
 
         if encoded_jobs.count < batch_size
