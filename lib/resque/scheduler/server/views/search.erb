@@ -15,13 +15,13 @@
   <% delayed.each do |job| %>
       <tr>
         <td style="padding-top: 12px; padding-bottom: 2px; width: 10px">
-          <form action="<%= u "/delayed/queue_now" %>" method="post">
+          <form action="<%= h u("/delayed/queue_now") %>" method="post">
             <input type="hidden" name="timestamp" value="<%= job['timestamp'].to_i %>">
             <input type="submit" value="Queue now">
           </form>
         </td>
         <td style="padding-top: 12px; padding-bottom: 2px; width: 10px">
-          <form action="<%= u "/delayed/cancel_now" %>" method="post">
+          <form action="<%= h u("/delayed/cancel_now") %>" method="post">
             <input type="hidden" name="timestamp" value="<%= job['timestamp'].to_i %>">
             <input type="hidden" name="klass" value="<%= h job['class'] %>">
             <% if job['queue'] %>

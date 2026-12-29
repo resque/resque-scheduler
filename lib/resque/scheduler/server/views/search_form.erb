@@ -1,4 +1,4 @@
-<form method="POST" action="<%= u 'delayed/search' %>">
+<form method="POST" action="<%= h u('delayed/search') %>">
   <input type='checkbox' id='search_args' name='search_args' value="checked" <%= 'checked' if params[:search_args] == 'checked' %>/>
   <label for="search_args"> Search Args?</label><br>
   <input type='input' name='search' value="<%= h params[:search] %>"/>
