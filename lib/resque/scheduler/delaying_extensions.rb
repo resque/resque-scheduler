@@ -9,14 +9,14 @@ module Resque
       # takes a timestamp which will be used to schedule the job
       # for queueing.  Until timestamp is in the past, the job will
       # sit in the schedule list.
-      def enqueue_at(timestamp, klass, *args)
+      def enqueue_at(timestamp, klass, *args, **kwargs)
         if Resque::Scheduler::Util.active_job_class?(klass)
-          return enqueue_at_with_queue(nil, timestamp, klass, *args)
+          return enqueue_at_with_queue(nil, timestamp, klass, *args, **kwargs)
         end
 
         validate(klass)
         enqueue_at_with_queue(
-          queue_from_class(klass), timestamp, klass, *args
+          queue_from_class(klass), timestamp, klass, *args, **kwargs
         )
       end
 
@@ -24,11 +24,14 @@ module Resque
       # a queue in which the job will be placed after the
       # timestamp has passed. It respects Resque.inline option, by
       # creating the job right away instead of adding to the queue.
-      def enqueue_at_with_queue(queue, timestamp, klass, *args)
+      def enqueue_at_with_queue(queue, timestamp, klass, *args, **kwargs)
         if Resque::Scheduler::Util.active_job_class?(klass)
           return klass.set(**{ wait_until: timestamp, queue: queue }.compact)
-                      .perform_later(*args)
+                      .perform_later(*args, **kwargs)
         end
+
+        # Resque jobs take keywords as a trailing hash
+        args << kwargs unless kwargs.empty?
 
         if Resque.inline? || timestamp.to_i <= Time.now.to_i
           # Just create the job and let resque perform it right away with
@@ -55,41 +58,43 @@ module Resque
 
       # Identical to enqueue_at but takes number_of_seconds_from_now
       # instead of a timestamp.
-      def enqueue_in(number_of_seconds_from_now, klass, *args)
+      def enqueue_in(number_of_seconds_from_now, klass, *args, **kwargs)
         unless number_of_seconds_from_now.is_a?(Numeric)
           raise ArgumentError, 'Please supply a numeric number of seconds'
         end
-        enqueue_at(Time.now + number_of_seconds_from_now, klass, *args)
+        enqueue_at(Time.now + number_of_seconds_from_now, klass, *args, **kwargs)
       end
 
       # Identical to +enqueue_in+, except you can also specify
       # a queue in which the job will be placed after the
       # number of seconds has passed.
       def enqueue_in_with_queue(queue, number_of_seconds_from_now,
-                                klass, *args)
+                                klass, *args, **kwargs)
         unless number_of_seconds_from_now.is_a?(Numeric)
           raise ArgumentError, 'Please supply a numeric number of seconds'
         end
         enqueue_at_with_queue(queue, Time.now + number_of_seconds_from_now,
-                              klass, *args)
+                              klass, *args, **kwargs)
       end
 
       # Update the delayed timestamp of any matching delayed jobs or enqueue a
       # new job if no matching jobs are found. Returns the number of delayed or
       # enqueued jobs.
-      def delay_or_enqueue_at(timestamp, klass, *args)
-        count = remove_delayed(klass, *args)
+      def delay_or_enqueue_at(timestamp, klass, *args, **kwargs)
+        count = remove_delayed(klass, *args, **kwargs)
         count = 1 if count == 0
 
         count.times do
-          enqueue_at(timestamp, klass, *args)
+          enqueue_at(timestamp, klass, *args, **kwargs)
         end
       end
 
       # Identical to +delay_or_enqueue_at+, except it takes
       # number_of_seconds_from_now instead of a timestamp
-      def delay_or_enqueue_in(number_of_seconds_from_now, klass, *args)
-        delay_or_enqueue_at(Time.now + number_of_seconds_from_now, klass, *args)
+      def delay_or_enqueue_in(number_of_seconds_from_now, klass, *args, **kwargs)
+        delay_or_enqueue_at(
+          Time.now + number_of_seconds_from_now, klass, *args, **kwargs
+        )
       end
 
       # Used internally to stuff the item into the schedule sorted list.

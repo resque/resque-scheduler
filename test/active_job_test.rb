@@ -11,6 +11,17 @@ class SomeActiveJob < ActiveJob::Base
   def perform(*_args); end
 end
 
+class KeywordActiveJob < ActiveJob::Base
+  self.queue_adapter = :resque
+  queue_as :active
+
+  cattr_accessor :performed
+
+  def perform(name, user_id:)
+    self.class.performed = [name, user_id]
+  end
+end
+
 context 'Active Job' do
   setup do
     Resque::Scheduler.quiet = true
@@ -32,6 +43,34 @@ context 'Active Job' do
 
     assert_equal 'other',
                  Resque.next_item_for_timestamp(timestamp.to_i)['queue']
+  end
+
+  {
+    enqueue_at: ->(*args, **kw) { Resque.enqueue_at(Time.now + 60, *args, **kw) },
+    enqueue_in: ->(*args, **kw) { Resque.enqueue_in(60, *args, **kw) },
+    enqueue_at_with_queue: lambda do |*args, **kw|
+      Resque.enqueue_at_with_queue('active', Time.now + 60, *args, **kw)
+    end,
+    enqueue_in_with_queue: lambda do |*args, **kw|
+      Resque.enqueue_in_with_queue('active', 60, *args, **kw)
+    end,
+    delay_or_enqueue_at: lambda do |*args, **kw|
+      Resque.delay_or_enqueue_at(Time.now + 60, *args, **kw)
+    end,
+    delay_or_enqueue_in: lambda do |*args, **kw|
+      Resque.delay_or_enqueue_in(60, *args, **kw)
+    end
+  }.each do |name, enqueue|
+    test "#{name} passes keywords to the job" do
+      KeywordActiveJob.performed = nil
+      enqueue.call(KeywordActiveJob, 'path', user_id: 1)
+
+      Resque::Scheduler.enqueue_delayed_items_for_timestamp(
+        Resque.delayed_queue_peek(0, 1).first
+      )
+      Resque.reserve('active').perform
+      assert_equal ['path', 1], KeywordActiveJob.performed
+    end
   end
 
   test 'enqueue_from_config uses queue_as unless a queue is configured' do
