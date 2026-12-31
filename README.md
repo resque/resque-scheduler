@@ -438,7 +438,7 @@ One can use following options for each parameter:
 * description - tooltip to be shown next to the parameter input
 * default - prefilled value in the parameter input
 
-**NOTE**: When sheduling the job, parameters are merged into job args. Assuming the example above and default parametr value, the job will be run with the following args:
+**NOTE**: When scheduling the job, parameters are merged into job args. Assuming the example above and default parameter value, the job will be run with the following args:
 
 ```ruby
 {"foo"=>"baz", "a"=>"b"}
