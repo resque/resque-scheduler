@@ -260,6 +260,24 @@ context 'Resque::Scheduler' do
     assert_equal(30, next_times[1] - next_times[0])
   end
 
+  test 'update_schedule removes a job with every fixnum' do
+    Resque::Scheduler.dynamic = true
+    Resque.schedule = {
+      'some_ivar_job' => {
+        'every' => 30, 'class' => 'SomeIvarJob', 'args' => '/tmp'
+      }
+    }
+
+    Resque::Scheduler.load_schedule!
+
+    Resque.remove_schedule('some_ivar_job')
+
+    Resque::Scheduler.update_schedule
+
+    assert_equal(0, Resque::Scheduler.rufus_scheduler.jobs.size)
+    assert_equal(0, Resque::Scheduler.scheduled_jobs.size)
+  end
+
   test 'load_schedule_job with cron with options' do
     Resque::Scheduler.load_schedule_job(
       'some_ivar_job',

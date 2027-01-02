@@ -3,6 +3,7 @@ Resque Scheduler authors
 
 - Aaron Suggs
 - Alexander Simonov
+- Amal Saidov
 - Andrea Campolonghi
 - Ben VandenBos
 - Bernerd Schaefer
