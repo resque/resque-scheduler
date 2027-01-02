@@ -155,7 +155,7 @@ module Resque
           interval_types.each do |interval_type|
             next unless !config[interval_type].nil? && !config[interval_type].to_s.empty?
             args = optionizate_interval_value(config[interval_type])
-            args = [args, nil, job: true] if args.is_a?(::String)
+            args = [args, nil, job: true] unless args.is_a?(::Array)
 
             begin
               job = rufus_scheduler.send(interval_type, *args) do
